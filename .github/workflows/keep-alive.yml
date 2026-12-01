@@ -1,0 +1,40 @@
+name: Keep the three Streamlit assistants awake
+
+on:
+  schedule:
+    # Ping every 6 hours, well inside Streamlit's 12-hour free-tier sleep window
+    - cron: '23 3,9,15,21 * * *'
+    # Weekly activity commit so GitHub never disables the scheduled workflow for inactivity
+    - cron: '41 4 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ping-apps:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Visit each assistant app
+        run: |
+          for u in \
+            "https://azhar-science-assistant.streamlit.app/" \
+            "https://azhar-sci-assistant-azhar-student-guide-app-soq6qo.streamlit.app/" \
+            "https://azhar-sci-assistant-azhar-bylaws-assistant-app-u20vjq.streamlit.app/" ; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 90 "$u" || echo FAIL)
+            echo "$code $u"
+          done
+
+  keep-repo-active:
+    if: github.event.schedule == '41 4 * * 2'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Weekly activity commit
+        run: |
+          date -u > .github/KEEPALIVE.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/KEEPALIVE.txt
+          git commit -m "Keep repository active for scheduled workflow" || echo "nothing to commit"
+          git push
